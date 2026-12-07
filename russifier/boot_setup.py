@@ -4,6 +4,7 @@ from pathlib import Path
 from installer import BASE,MANIFEST,Installer,SETTINGS,SKIN,q,sha,save
 from boot_common import PACKAGE,SERVICE,validate_bundle,stage_generation
 from boot_update import helper_hash,set_services
+from device_profiles import runs_dir, boot_bundle
 
 POLICY='/data/local/xgimi_gmui_manager/sys_pkg_adj.json'
 DEFAULT_POLICY='/vendor/etc/xgimisys/sys_pkg_adj.json'
@@ -245,7 +246,7 @@ def install(installer,bundle):
         installer.shell('settings put secure accessibility_enabled 1')
         if SERVICE not in services(installer): raise RuntimeError('Служба автозапуска не включена')
         record['status']='installed';save(journal,record)
-        (BASE/'runs/latest-setup.txt').write_text(installer.logs.name,encoding='utf-8')
+        (runs_dir(BASE, MANIFEST)/'latest-setup.txt').write_text(installer.logs.name,encoding='utf-8')
     except BaseException:
         record['status']='recovery-required';save(journal,record)
         print('Установка прервана. Журнал сохранён:',installer.logs)
@@ -257,7 +258,7 @@ def main():
     parser=argparse.ArgumentParser(description='Экспериментальная первая установка с автозапуском и обратная процедура')
     parser.add_argument('mode',choices=['install-autostart','remove-autostart','recover-autostart'])
     parser.add_argument('--device',default=os.environ.get('beamDevice','192.168.1.100:5555'))
-    parser.add_argument('--bundle',type=Path,default=BASE/'boot-helper')
+    parser.add_argument('--bundle',type=Path,default=boot_bundle(BASE, MANIFEST))
     parser.add_argument('--backup',type=Path,default=os.environ.get('beamBackup') or None)
     parser.add_argument('--keep-child',action='store_true')
     parser.add_argument('--skip-device-check', action='store_true',
@@ -272,9 +273,9 @@ def main():
             directory=args.backup
             if directory is None:
                 if args.mode=='recover-autostart': raise RuntimeError('Укажите каталог прерванной установки через --backup')
-                name=(BASE/'runs/latest-setup.txt').read_text(encoding='utf-8').strip()
+                name=(runs_dir(BASE, MANIFEST)/'latest-setup.txt').read_text(encoding='utf-8').strip()
                 if not re.fullmatch(r'[0-9]{8}-[0-9]{6}-[0-9a-f]{6}',name): raise RuntimeError('Некорректный указатель резервной копии')
-                directory=BASE/'runs'/name
+                directory=runs_dir(BASE, MANIFEST)/name
             remove(installer,directory,immediate=args.mode=='recover-autostart')
         return 0
     except (Exception,KeyboardInterrupt) as exc:

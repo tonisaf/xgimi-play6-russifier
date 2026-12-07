@@ -3,6 +3,7 @@ from pathlib import Path
 import argparse,json,re,os
 from installer import BASE,Installer,MANIFEST,q,sha,save,restore_speaker_package
 from boot_common import PACKAGE,validate_bundle,stage_generation
+from device_profiles import runs_dir, boot_bundle
 
 def helper_hash(installer):
     paths=installer.shell('pm path '+PACKAGE).splitlines()
@@ -45,11 +46,11 @@ def recover(installer,log_directory):
 def register_update(installer,info):
     """Keep uninstallation possible after an update: the journal of the first installation (the only one holding the
     original backups) now describes what is on the projector, and the previous values are kept in `updates`."""
-    pointer=BASE/'runs/latest-setup.txt'
+    pointer=runs_dir(BASE, MANIFEST)/'latest-setup.txt'
     if not pointer.exists(): return False
     name=pointer.read_text(encoding='utf-8').strip()
     if not re.fullmatch(r'[0-9]{8}-[0-9]{6}-[0-9a-f]{6}',name): return False
-    journal=BASE/'runs'/name/'setup.json'
+    journal=runs_dir(BASE, MANIFEST)/name/'setup.json'
     if not journal.exists(): return False
     record=json.loads(journal.read_text(encoding='utf-8'))
     if record.get('status')!='installed' or record.get('device',{}).get('ro.serialno')!=installer.props['ro.serialno']: return False
@@ -142,7 +143,7 @@ def update(installer, bundle):
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--device',default=os.environ.get('beamDevice','192.168.1.100:5555'))
-    parser.add_argument('--bundle',type=Path,default=BASE/'boot-helper')
+    parser.add_argument('--bundle',type=Path,default=boot_bundle(BASE, MANIFEST))
     parser.add_argument('--recover',type=Path,help='Каталог runs незавершённого обновления')
     parser.add_argument('--skip-device-check', action='store_true',
                         help='Пропустить сравнение модели и прошивки с комплектом')

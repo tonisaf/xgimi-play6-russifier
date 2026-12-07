@@ -68,7 +68,8 @@ class InstallFailureTests(unittest.TestCase):
                 output='/system/bin/idmap2\n/system/bin/nsenter\n'+MANIFEST['files']['panel.apk']+'  settings.apk\n'
                 output+='\n'.join(d+'  '+MANIFEST['originals'][n['target']]['path'] for n,d in zip(patches,digests))
                 i.root=lambda *args: output
-                i.preflight()
+                with patch('installer.sha', side_effect=lambda path: MANIFEST['files'][path.name]):
+                    i.preflight()
                 self.assertEqual(i.native_runtime,expected)
     def test_wrong_firmware_rejected_before_root_or_installs(self):
         i=Installer.__new__(Installer)

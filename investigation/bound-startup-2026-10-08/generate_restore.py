@@ -1,8 +1,20 @@
 """Generate a fixed, checksum-gated boot restore; no supplied command is executed."""
 from pathlib import Path
-import hashlib,json,re,shlex
-H=Path(__file__).resolve().parent;ROOT=H.parents[1]
-m=json.loads((ROOT/'russifier/manifest.json').read_text(encoding='utf-8'))
+import argparse,hashlib,json,re,shlex,shutil,sys
+SOURCE=Path(__file__).resolve().parent;ROOT=SOURCE.parents[1]
+sys.path.insert(0,str(ROOT/'russifier'))
+from device_profiles import load_manifest
+parser=argparse.ArgumentParser(description='Generate a model-specific boot bundle')
+parser.add_argument('--model',choices=['play6','play5'],default='play6')
+parser.add_argument('--output',type=Path,default=SOURCE)
+args=parser.parse_args()
+H=args.output.resolve();H.mkdir(parents=True,exist_ok=True)
+if H!=SOURCE:
+ shutil.copytree(SOURCE/'app',H/'app',dirs_exist_ok=True)
+m=load_manifest(ROOT/'russifier',args.model)
+if args.model=='play5':
+ activity=H/'app/src/com/beam/russifier/boot/MainActivity.java'
+ activity.write_text(activity.read_text(encoding='utf-8').replace('Play 6 · прошивка v1.7.116','Play 5 · сборка v6.1.17 · тестовая версия'),encoding='utf-8')
 q=shlex.quote
 identity=hashlib.sha256()
 identity.update(json.dumps(m,sort_keys=True).encode())
@@ -219,7 +231,7 @@ constants.write_text('package com.beam.russifier.boot;\nfinal class RestoreConfi
  'static final String SKIN_SHA256 = '+json.dumps(skin_digest)+';\n'
  'static final String SKIN = '+json.dumps(D+'/skin.apk')+';\n'
  'static final String DIRECTORY = '+json.dumps(D)+';\n}\n',encoding='utf-8')
-generation={'directory':D,'files':{'apply.sh':digest,'skin.sh':skin_digest,
+generation={'model':args.model,'directory':D,'files':{'apply.sh':digest,'skin.sh':skin_digest,
  'skin.apk':m['files']['skin.apk'],**{item['file']:m['files'][item['file']] for item in native}}}
 (H/'generation.json').write_text(json.dumps(generation,indent=2)+'\n',encoding='utf-8')
 print(json.dumps({'scriptSha256':digest,'nativePatches':len(native),'overlays':len(m['overlays']),'directory':D}))

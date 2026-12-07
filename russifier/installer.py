@@ -1,4 +1,4 @@
-"""Offline ADB installer for the verified XGIMI Play 6 firmware only."""
+"""Offline ADB installer with separate checksum-gated XGIMI model profiles."""
 from pathlib import Path
 import argparse
 import datetime
@@ -14,9 +14,10 @@ import time
 import uuid
 from transforms import translate_db, translate_catalog, catalog_names, restore_db
 from catalog_metadata import apply_db,apply_catalog,restore_db_metadata,restore_catalog_metadata
+from device_profiles import load_manifest, runs_dir
 
 BASE = Path(__file__).resolve().parent
-MANIFEST = json.loads((BASE/'manifest.json').read_text(encoding='utf-8'))
+MANIFEST = load_manifest(BASE, os.environ.get('XGIMI_RUSSIFIER_MODEL', 'play6'))
 SETTINGS = 'com.android.newsettings'
 ATMOSPHERE = 'com.xgimi.atmosphere'
 FILES = {'quick.db': '/data/user/0/com.android.newsettings/databases/misckey_config.db',
@@ -65,6 +66,8 @@ def skips_device_check(installer):
 
 def restore_speaker_package(installer):
     package = 'com.xgimi.doubanfm'
+    if package not in MANIFEST['originals']:
+        return
     entry = 'package:' + package
     disabled = 'pm list packages -d --user 0 ' + package
     if entry not in installer.shell(disabled).splitlines():
@@ -83,7 +86,7 @@ class Installer:
             raise RuntimeError('Недопустимый адрес устройства')
         self.adb = find_adb()
         stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:6]
-        self.logs = BASE/'runs'/stamp
+        self.logs = runs_dir(BASE, MANIFEST)/stamp
         self.logs.mkdir(parents=True)
         self.remote = '/data/local/tmp/beam-ru-'+uuid.uuid4().hex[:10]
         self.mutated = False
@@ -168,6 +171,8 @@ class Installer:
         # strict=False is the compatibility check on a fresh projector: Russian language and the quick-panel/Atmosphere
         # databases do not exist yet and are created by the installation itself.
         print('Проверка файлов, подключения и совместимости…',flush=True)
+        if MANIFEST.get('experimental'):
+            print('XGIMI Play 5: тестовая поддержка v6.1.17. Работа на устройстве ещё не подтверждена.', flush=True)
         for name,value in MANIFEST['files'].items():
             if sha(BASE/'payload'/name)!=value:
                 raise RuntimeError('Файл установщика повреждён: '+name)
@@ -221,7 +226,7 @@ class Installer:
         if skips_device_check(self):
             print('Контрольные суммы APK и системные требования проверены.', flush=True)
         else:
-            print('Совместимо: XGIMI Play 6, v1.7.116, Android 11.', flush=True)
+            print('Проверка профиля пройдена: '+MANIFEST.get('displayName', 'XGIMI Play 6')+'.', flush=True)
 
     def overlay_states(self):
         output = {}
@@ -456,7 +461,7 @@ class Installer:
             self.verify()
             self.state['status']='installed'
             save(self.logs/'state.json',self.state)
-            (BASE/'runs/latest-install.txt').write_text(self.logs.name,encoding='utf-8')
+            (runs_dir(BASE, MANIFEST)/'latest-install.txt').write_text(self.logs.name,encoding='utf-8')
             print('Готово. Перевод установлен.',flush=True)
         except BaseException:
             if self.mutated:
@@ -536,10 +541,10 @@ class Installer:
         print('Предыдущее состояние восстановлено.',flush=True)
 
     def rollback(self):
-        latest = self.args.backup or (BASE/'runs/latest-install.txt').read_text(encoding='utf-8').strip()
+        latest = self.args.backup or (runs_dir(BASE, MANIFEST)/'latest-install.txt').read_text(encoding='utf-8').strip()
         if not re.fullmatch(r'[0-9]{8}-[0-9]{6}-[0-9a-f]{6}',latest):
             raise RuntimeError('Некорректное имя резервной копии')
-        source = BASE/'runs'/latest
+        source = runs_dir(BASE, MANIFEST)/latest
         self.state = json.loads((source/'state.json').read_text(encoding='utf-8'))
         if self.state['status']!='installed':
             raise RuntimeError('Эта установка не завершена или уже отменена')
@@ -565,7 +570,7 @@ class Installer:
 def main():
     if hasattr(sys.stdout,'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8')
-    parser = argparse.ArgumentParser(description='Русификация XGIMI Play 6 v1.7.116 через ADB')
+    parser = argparse.ArgumentParser(description='Русификация '+MANIFEST.get('displayName', 'XGIMI Play 6')+' через ADB')
     parser.add_argument('mode',choices=['check','install','rollback'],nargs='?',default='check')
     parser.add_argument('--device',default=os.environ.get('beamDevice','192.168.1.100:5555'))
     parser.add_argument('--keep-child',action='store_true',help='Не добавлять скрытие кнопки Детский')

@@ -3,6 +3,11 @@ import sys
 if hasattr(sys.stdout,'reconfigure'): sys.stdout.reconfigure(encoding='utf-8')
 if hasattr(sys.stderr,'reconfigure'): sys.stderr.reconfigure(encoding='utf-8')
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+from device_profiles import configure
+import os
+model, remaining = configure(sys.argv[1:])
+os.environ['XGIMI_RUSSIFIER_MODEL'] = model
+sys.argv[1:] = remaining
 if len(sys.argv)>1 and sys.argv[1] in ('install-remote','enable-remote','disable-remote','recover-remote'):
     from remote_setup import main
 elif len(sys.argv)>1 and sys.argv[1] in ('list-launchers','restore-launchers'):

@@ -2,6 +2,7 @@
 import argparse, json, re, time
 from pathlib import Path
 from installer import Installer, MANIFEST, BASE, FILES, q, save, skips_device_check
+from device_profiles import runs_dir, boot_bundle
 
 ZONES = ['Europe/Moscow','Europe/Kaliningrad','Europe/Samara','Asia/Yekaterinburg',
          'Asia/Omsk','Asia/Novosibirsk','Asia/Krasnoyarsk','Asia/Irkutsk','Asia/Yakutsk',
@@ -84,12 +85,12 @@ def disable(r, record, path, package):
 
 def prepare(r, timezone, debloat):
     plan=current_plan(r,timezone,debloat)
-    pointer=BASE/'runs/latest-prepare.txt'
+    pointer=runs_dir(BASE, MANIFEST)/'latest-prepare.txt'
     path=r.logs/'preparation.json';record={'device':plan['device'],'before':plan,'changes':[],'status':'applying'}
     if pointer.exists():
         name=pointer.read_text(encoding='utf-8').strip()
         if re.fullmatch(r'[0-9]{8}-[0-9]{6}-[0-9a-f]{6}',name):
-            previous=BASE/'runs'/name/'preparation.json'
+            previous=runs_dir(BASE, MANIFEST)/name/'preparation.json'
             if previous.exists():
                 old=json.loads(previous.read_text(encoding='utf-8'))
                 if old['device']==plan['device'] and old['status']=='reboot-required':
@@ -173,7 +174,7 @@ def main():
     parser.add_argument('--disable-services',action='store_true')
     parser.add_argument('--plan',action='store_true',help='Только прочитать настройки и составить план')
     parser.add_argument('--backup',type=Path)
-    parser.add_argument('--bundle',type=Path,default=BASE/'boot-helper')
+    parser.add_argument('--bundle',type=Path,default=boot_bundle(BASE, MANIFEST))
     parser.add_argument('--keep-child',action='store_true',help='Не добавлять скрытие кнопки Детский')
     parser.add_argument('--install-beam',action='store_true')
     parser.add_argument('--keyboard-apk',type=Path)
@@ -196,6 +197,8 @@ def main():
         identity(r)
         if args.mode=='prepare-install' and r.shell('pm path com.beam.russifier.boot',check=False).startswith('package:'):
             raise RuntimeError('Русификатор уже установлен: выберите обновление или отдельную подготовку')
+        if args.mode=='prepare-install' and MANIFEST.get('experimental'):
+            r.preflight(strict=False)
         if args.install_beam:
             from beam_setup import install_beam
             install_beam(r,args.keyboard_apk,args.disable_launcher)

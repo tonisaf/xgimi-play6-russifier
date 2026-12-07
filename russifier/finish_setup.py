@@ -113,10 +113,13 @@ def finish(r):
 def main():
     parser = argparse.ArgumentParser(description='Перезагрузка и включение служб после первой установки')
     parser.add_argument('--device', default=os.environ.get('beamDevice', '192.168.1.100:5555'))
+    parser.add_argument('--skip-device-check', action='store_true')
     args = parser.parse_args()
     r = Installer(args)
     try:
         if ':' in r.serial: r.command('connect', r.serial)
+        from preparation import identity
+        identity(r)
         finish(r)
         return 0
     except Exception as error:

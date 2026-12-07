@@ -6,10 +6,12 @@
 /russifier/tests/fixtures/
 /russifier/runtime/
 /russifier/tools/
+/russifier/boot-helper/
 /russifier/payload/*.apk
 __pycache__/
 *.pyc
 *.apk
+*.idsig
 *.bin
 *.db
 *.ser

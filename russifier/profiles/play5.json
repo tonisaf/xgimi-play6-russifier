@@ -1,0 +1,49 @@
+{
+  "displayName": "XGIMI Play 5 (тестовая поддержка)",
+  "fingerprint": "XGIMI/Product_emeisnow/dragon_healthy:11/RP1A.200720.011/v6.1.17:user/dev-keys",
+  "product": "Product_emeisnow",
+  "device": "dragon_healthy",
+  "sdk": "30",
+  "originals": {
+    "com.xgimi.instruction30": {
+      "path": "/vendor/priv-app/Instruction_release838/Instruction_release838.apk",
+      "sha256": "66eff1c588f1ec69ee859d3476faa1552fa83f550144200bc638e82b6b40ff68"
+    },
+    "com.xgimi.user": {
+      "path": "/vendor/priv-app/AccountCenter_release838/AccountCenter_release838.apk",
+      "sha256": "f2021fac494410899e7e31d7db8ce7460e34b1a12373b3c38d2e70f9954f105a"
+    },
+    "android": {
+      "path": "/system/framework/framework-res.apk",
+      "sha256": "d5a483cacddc6c88bec19f0b6c0315412d9efbed6e41e4a9cf42530e4cea3451"
+    },
+    "com.xgimi.soundermodeservice": {
+      "path": "/system/priv-app/NewSounderMode/NewSounderMode.apk",
+      "sha256": "e6e7d730d496d8fb61de2e4baeb3bdd6d6a77a3b8ea2aca6cfc71d1b632f7466"
+    },
+    "com.xgimi.gimiplayer": {
+      "path": "/vendor/priv-app/mediaPlayer_release838/mediaPlayer_release838.apk",
+      "sha256": "fe9e0628c96e99f66455771a3302d33c8e17579636b8001adc4dd145577f0bf5"
+    },
+    "com.xgimi.xrmservice": {
+      "path": "/system/app/XRMService/XRMService.apk",
+      "sha256": "46ba1eea2c9832917c85a31d9f889995202e949eff485b3aba45c2c20fe0864d"
+    }
+  },
+  "excludePackages": [
+    "com.xgimi.doubanfm"
+  ],
+  "excludeStrings": {
+    "com.xgimi.xrmservice": [
+      "hd_fail_by_switch_colorstyle_non_fusion",
+      "hd_fail_by_switch_picturestyle_fusion",
+      "keypad_long_press_poweroff"
+    ]
+  },
+  "overlayReplacements": {
+    "com.xgimi.xrmservice": {
+      "file": "xrmservice-play5.apk",
+      "sha256": "743215670ddbd92acdcdec3eb9bb0e76da30dc285f7495ce1477acb376da6fa2"
+    }
+  }
+}

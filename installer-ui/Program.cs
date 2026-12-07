@@ -19,9 +19,13 @@ namespace XgimiInstaller {
     try { InstallerForm.Address("x & whoami"); return 4; } catch(ArgumentException) {}
     if(!InstallerForm.SelfTestBackups()) return 6;
     var form = new InstallerForm(); form.Show(); Application.DoEvents();
+    if(!form.CheckModels()) return 7;
     if(!form.CheckDescriptions()) return 5;
     form.SelectTask(1); Application.DoEvents();
     form.Shot(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ui-smoke.png"));
+    form.SelectModel(1); Application.DoEvents();
+    form.Shot(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ui-smoke-play5.png"));
+    form.SelectModel(0); Application.DoEvents();
     if(args.Length > 1) { // developer aid: screenshots of other pages into the given folder
      form.SelectTask(0); Application.DoEvents(); form.Shot(Path.Combine(args[1],"page-check.png"));
      form.SelectTask(3); Application.DoEvents(); form.Shot(Path.Combine(args[1],"page-remove.png"));
@@ -49,7 +53,8 @@ namespace XgimiInstaller {
   readonly string bundle = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"kit");
   readonly TextBox ip = new TextBox(), log = new TextBox();
   readonly ListBox tasks = new ListBox();
-  readonly ComboBox advanced = new ComboBox(), timezone = new ComboBox();
+  readonly ComboBox advanced = new ComboBox(), timezone = new ComboBox(), model = new ComboBox();
+  readonly Label profileInfo = new Label();
   readonly CheckBox skipDeviceCheck = new CheckBox();
   readonly CheckBox services = new CheckBox(), beam = new CheckBox(), remote = new CheckBox();
   readonly Button start = new Button(), backupBrowse = new Button(), toggleLog = new Button();
@@ -112,12 +117,18 @@ namespace XgimiInstaller {
   void Build() {
    var root=new TableLayoutPanel { Dock=DockStyle.Fill, Padding=new Padding(20,16,20,16), ColumnCount=1, RowCount=7 };
    Controls.Add(root);
-   root.Controls.Add(new Label {Text="Русификация XGIMI Play 6",AutoSize=true,Font=new Font("Segoe UI",20,FontStyle.Bold),Margin=new Padding(0,0,0,0)},0,0);
-   root.Controls.Add(new Label {Text="Прошивка v1.7.116 · Android 11 · перевод 1.19.53 · установщик 1.16",AutoSize=true,ForeColor=Color.DimGray,Margin=new Padding(0,0,0,10)},0,1);
+   root.Controls.Add(new Label {Text="Русификация XGIMI Play 5 / Play 6",AutoSize=true,Font=new Font("Segoe UI",20,FontStyle.Bold),Margin=new Padding(0,0,0,0)},0,0);
+   profileInfo.AutoSize=true; profileInfo.Margin=new Padding(0,0,0,10);
+   root.Controls.Add(profileInfo,0,1);
 
    // connection
-   var connection=new GroupBox {Text=" 1. Подключение ",Dock=DockStyle.Fill,Height=72,Padding=new Padding(12,6,12,8),Margin=new Padding(0,0,0,10)};
+   var connection=new GroupBox {Text=" 1. Подключение ",Dock=DockStyle.Fill,Height=108,Padding=new Padding(12,6,12,8),Margin=new Padding(0,0,0,10)};
    var conn=new FlowLayoutPanel {Dock=DockStyle.Fill,FlowDirection=FlowDirection.LeftToRight,WrapContents=true};
+   conn.Controls.Add(new Label {Text="Модель:",AutoSize=true,Padding=new Padding(0,6,6,0)});
+   model.DropDownStyle=ComboBoxStyle.DropDownList; model.Width=290;
+   model.Items.Add("XGIMI Play 6"); model.Items.Add("XGIMI Play 5 — тестовая поддержка");
+   model.SelectedIndexChanged+=delegate {skipDeviceCheck.Checked=false; ShowProfile(); ShowTask();};
+   conn.Controls.Add(model); conn.SetFlowBreak(model,true); model.SelectedIndex=0;
    conn.Controls.Add(new Label {Text="IP проектора:",AutoSize=true,Padding=new Padding(0,6,6,0)});
    ip.Width=210; conn.Controls.Add(ip);
    conn.Controls.Add(new Label {Text="например 192.168.1.50 (порт 5555 подставится сам)",AutoSize=true,ForeColor=Color.DimGray,Padding=new Padding(8,6,0,0)});
@@ -148,7 +159,7 @@ namespace XgimiInstaller {
    var run=new FlowLayoutPanel {AutoSize=true,Dock=DockStyle.Fill,Margin=new Padding(0,0,0,6)};
    start.Width=180; start.Height=40; start.BackColor=Color.FromArgb(35,100,210); start.ForeColor=Color.White; start.FlatStyle=FlatStyle.Flat; start.Font=new Font("Segoe UI",11,FontStyle.Bold);
    start.Click+=async delegate {await Execute();}; run.Controls.Add(start);
-   var logs=new Button {Text="Журналы",Width=110,Height=40}; logs.Click+=delegate {Open(Path.Combine(bundle,"runs"));}; run.Controls.Add(logs);
+   var logs=new Button {Text="Журналы",Width=110,Height=40}; logs.Click+=delegate {Open(RunsPath);}; run.Controls.Add(logs);
    var help=new Button {Text="Инструкция",Width=120,Height=40}; help.Click+=delegate {Open(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"START-HERE.txt"));}; run.Controls.Add(help);
    root.Controls.Add(run,0,4);
 
@@ -188,7 +199,7 @@ namespace XgimiInstaller {
    var f=new FlowLayoutPanel {Dock=DockStyle.Top,AutoSize=true,FlowDirection=FlowDirection.LeftToRight};
    backupLabel.AutoSize=true; backupLabel.MaximumSize=new Size(470,0); backupLabel.Padding=new Padding(0,6,8,0); f.Controls.Add(backupLabel);
    backupBrowse.Text="Другая…"; backupBrowse.Width=100; backupBrowse.Height=30; f.Controls.Add(backupBrowse);
-   backupBrowse.Click+=delegate {using(var picker=new FolderBrowserDialog {Description="Выберите папку резервной копии из kit\\runs",SelectedPath=Path.Combine(bundle,"runs")}) {if(picker.ShowDialog()==DialogResult.OK) {backupPath=picker.SelectedPath; ShowBackup();}}};
+   backupBrowse.Click+=delegate {using(var picker=new FolderBrowserDialog {Description="Выберите папку резервной копии выбранной модели",SelectedPath=RunsPath}) {if(picker.ShowDialog()==DialogResult.OK) {backupPath=picker.SelectedPath; ShowBackup();}}};
    backupRow.Controls.Add(f);
   }
   void DrawTask(object sender,DrawItemEventArgs e) {
@@ -204,6 +215,20 @@ namespace XgimiInstaller {
   Job Current() { return tasks.SelectedIndex==main.Length-1 ? extra[Math.Max(0,advanced.SelectedIndex)] : main[Math.Max(0,tasks.SelectedIndex)]; }
   internal void SelectTask(int index) { tasks.SelectedIndex=index; }
   internal void SelectAdvanced(int index) { advanced.SelectedIndex=index; }
+  internal void SelectModel(int index) { model.SelectedIndex=index; }
+  string ModelId { get {return model.SelectedIndex==1?"play5":"play6";} }
+  string RunsPath { get {return ModelId=="play5"?Path.Combine(bundle,"runs","play5"):Path.Combine(bundle,"runs");} }
+  string ModelOption() {return " --model "+ModelId;}
+  void ShowProfile() {
+   profileInfo.Text=(ModelId=="play5"?"Play 5 · сборка v6.1.17 · тестовая поддержка":"Play 6 · сборка v1.7.116")+" · Android 11 · перевод 1.19.53 · установщик 1.17";
+   profileInfo.ForeColor=ModelId=="play5"?Color.FromArgb(150,90,0):Color.DimGray;
+  }
+  internal bool CheckModels() {
+   SelectModel(1);
+   if(ModelOption()!=" --model play5" || !RunsPath.EndsWith(Path.Combine("runs","play5")) || !profileInfo.Text.Contains("тестовая")) return false;
+   skipDeviceCheck.Checked=true; SelectModel(0);
+   return ModelOption()==" --model play6" && !skipDeviceCheck.Checked && RunsPath==Path.Combine(bundle,"runs");
+  }
   internal void Shot(string path) { using(var bitmap = new Bitmap(Width,Height)) { DrawToBitmap(bitmap,new Rectangle(0,0,bitmap.Width,bitmap.Height)); bitmap.Save(path); } }
   void ShowTask() {
    if(tasks.SelectedIndex<0) return;
@@ -211,11 +236,12 @@ namespace XgimiInstaller {
    Job job=Current();
    title.Text=isAdvanced?"Дополнительно":job.Title;
    description.Text=job.Description;
+   if(ModelId=="play5") description.Text="Тестовая поддержка Play 5 / v6.1.17. Перевод, автозапуск и режим колонки ещё требуют проверки на проекторе.\r\n\r\n"+description.Text;
    advanced.Visible=isAdvanced;
    bool canSkipDeviceCheck=job.Prepare || job.Command=="check" || job.Command=="update-boot"
      || job.Command=="rollback" || job.Command=="install-remote" || job.Command=="enable-remote"
      || job.Command=="disable-remote" || job.Command=="undo-prepare" || job.Command=="restore-launchers"
-     || job.Command=="recover-remote";
+     || job.Command=="recover-remote" || job.Command=="finish-setup";
    skipDeviceCheck.Visible=canSkipDeviceCheck;
    prepare.Visible=job.Prepare || canSkipDeviceCheck;
    zoneRow.Visible=services.Visible=servicesNote.Visible=job.Prepare;
@@ -223,7 +249,7 @@ namespace XgimiInstaller {
    remote.Visible=remoteNote.Visible=job.Remote;
    start.Text=job.RunText;
    backupRow.Visible=job.BackupFile!=null;
-   if(job.BackupFile!=null) { backupPath=FindNewest(Path.Combine(bundle,"runs"),job.BackupFile)??""; ShowBackup(); }
+   if(job.BackupFile!=null) { backupPath=FindNewest(RunsPath,job.BackupFile)??""; ShowBackup(); }
    if(!running) SetBanner("info","Выберите действие и нажмите кнопку. Пока ничего не менялось.");
   }
   void ShowBackup() {
@@ -287,8 +313,8 @@ namespace XgimiInstaller {
   }
   void Append(string text) {if(String.IsNullOrEmpty(text)||IsDisposed)return; if(InvokeRequired){BeginInvoke(new Action<string>(Append),text);return;} log.AppendText(text+Environment.NewLine);}
   string SettingsFile { get { return Path.Combine(bundle,"ui-settings.txt"); } }
-  void LoadSettings() { try { if(File.Exists(SettingsFile)) ip.Text=File.ReadAllText(SettingsFile,Encoding.UTF8).Trim(); } catch(Exception) {} }
-  void SaveSettings() { try { if(Directory.Exists(bundle)) File.WriteAllText(SettingsFile,ip.Text.Trim(),Encoding.UTF8); } catch(Exception) {} }
+  void LoadSettings() { try { if(File.Exists(SettingsFile)) ip.Text=File.ReadAllText(SettingsFile,Encoding.UTF8).Trim(); string path=Path.Combine(bundle,"ui-model.txt"); if(File.Exists(path)) model.SelectedIndex=File.ReadAllText(path).Trim()=="play5"?1:0; } catch(Exception) {} }
+  void SaveSettings() { try { if(Directory.Exists(bundle)) {File.WriteAllText(SettingsFile,ip.Text.Trim(),Encoding.UTF8); File.WriteAllText(Path.Combine(bundle,"ui-model.txt"),ModelId,Encoding.UTF8);} } catch(Exception) {} }
   static string Reason(string output) {
    string last=""; foreach(string raw in output.Split('\n')) { string line=raw.Trim(); if(line.Length==0) continue; if(line.StartsWith("ОШИБКА",StringComparison.OrdinalIgnoreCase)||line.StartsWith("Ошибка")) return line; last=line; }
    return last;
@@ -296,7 +322,7 @@ namespace XgimiInstaller {
 
   async Task<List<string>> PickLaunchers(string address,string directory) {
    string output=Path.Combine(directory,Guid.NewGuid().ToString("N")+"-launchers.json");
-   var info=new ProcessStartInfo(Path.Combine(bundle,"runtime","python.exe"),"-I -u "+Quote(Path.Combine(bundle,"launch.py"))+" list-launchers --device "+Quote(address)+" --output "+Quote(output)+DeviceCheckOption()) {WorkingDirectory=bundle,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
+   var info=new ProcessStartInfo(Path.Combine(bundle,"runtime","python.exe"),"-I -u "+Quote(Path.Combine(bundle,"launch.py"))+" list-launchers --device "+Quote(address)+" --output "+Quote(output)+DeviceCheckOption()+ModelOption()) {WorkingDirectory=bundle,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
    using(var process=new Process {StartInfo=info}) {
     process.Start();var stdout=process.StandardOutput.ReadToEndAsync();var stderr=process.StandardError.ReadToEndAsync();await Task.Run(()=>process.WaitForExit());
     string text=await stdout;string errors=await stderr;
@@ -320,6 +346,7 @@ namespace XgimiInstaller {
   /// <summary>Starts launch.py, mirrors its output into the log and returns the exit code and the full output.</summary>
   string DeviceCheckOption() { return skipDeviceCheck.Visible && skipDeviceCheck.Checked ? " --skip-device-check" : ""; }
   async Task<KeyValuePair<int,string>> RunLaunch(string args) {
+   args+=ModelOption();
    var info=new ProcessStartInfo(Path.Combine(bundle,"runtime","python.exe"),args) {WorkingDirectory=bundle,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
    var output=new StringBuilder(); object sync=new object();
    using(var process=new Process {StartInfo=info}) {
@@ -332,7 +359,7 @@ namespace XgimiInstaller {
   }
 
   void Lock(bool locked) {
-   running=locked; start.Enabled=!locked; tasks.Enabled=!locked; advanced.Enabled=!locked; ip.Enabled=!locked; backupBrowse.Enabled=!locked;
+   running=locked; start.Enabled=!locked; tasks.Enabled=!locked; advanced.Enabled=!locked; ip.Enabled=!locked; model.Enabled=!locked; backupBrowse.Enabled=!locked;
    timezone.Enabled=services.Enabled=beam.Enabled=remote.Enabled=skipDeviceCheck.Enabled=!locked;
    progress.Style=locked?ProgressBarStyle.Marquee:ProgressBarStyle.Blocks;
   }
@@ -348,6 +375,7 @@ namespace XgimiInstaller {
     }
    } catch(Exception e) { MessageBox.Show(e.Message,Text,MessageBoxButtons.OK,MessageBoxIcon.Information); return; }
    string confirm=ConfirmText(job);
+   if(ModelId=="play5" && job.Command!="check" && !job.Plan) confirm="XGIMI Play 5: тестовая поддержка. Работа перевода, автозапуска и режима колонки на этой модели ещё не подтверждена.\r\n\r\n"+(confirm??"Выполнить выбранное действие?");
    if(confirm!=null && MessageBox.Show(confirm,job.Title,MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes) return;
    SaveSettings();
    Lock(true); log.Clear(); SetLogVisible(false);
@@ -388,7 +416,7 @@ namespace XgimiInstaller {
     if(code==0 && (finalCommand=="prepare-install"||finalCommand=="install-remote"||remoteCode==0)) {
      Append(""); Append("— Завершение настройки: перезагрузка проектора —");
      SetBanner("info","Перезагрузка проектора и завершение настройки: 2–4 минуты. Не выключайте проектор и не закрывайте окно.");
-     var third=await RunLaunch("-I -u "+Quote(Path.Combine(bundle,"launch.py"))+" finish-setup --device "+Quote(address)); finishCode=third.Key; finishText=third.Value; text+=finishText;
+     var third=await RunLaunch("-I -u "+Quote(Path.Combine(bundle,"launch.py"))+" finish-setup --device "+Quote(address)+DeviceCheckOption()); finishCode=third.Key; finishText=third.Value; text+=finishText;
     }
     File.WriteAllText(transcript,text,Encoding.UTF8);
     Append("Журнал интерфейса: "+transcript);

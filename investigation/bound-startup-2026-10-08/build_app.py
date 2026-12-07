@@ -1,9 +1,16 @@
 from pathlib import Path
-import os, secrets, subprocess, shutil, zipfile, hashlib, json
-H=Path(__file__).resolve().parent;ROOT=H.parents[1]
-W=Path(os.environ['TEMP'])/'beam-bound-startup-build-v12';W.mkdir(exist_ok=True)
-J=Path(r'C:\android\jdk\bin');SDK=Path(r'C:\android\sdk');BT=SDK/'build-tools/34.0.0';AJ=SDK/'platforms/android-34/android.jar'
-signing=ROOT/'.local/boot-signing';signing.mkdir(exist_ok=True,parents=True)
+import argparse, os, secrets, subprocess, shutil, zipfile, hashlib, json, tempfile
+SOURCE=Path(__file__).resolve().parent;ROOT=SOURCE.parents[1]
+parser=argparse.ArgumentParser(description='Build a generated model-specific helper')
+parser.add_argument('--bundle',type=Path,default=SOURCE)
+parser.add_argument('--jdk',type=Path,default=Path('C:/android/jdk'))
+parser.add_argument('--build-tools',type=Path,default=Path('C:/android/sdk/build-tools/34.0.0'))
+parser.add_argument('--android-jar',type=Path,default=Path('C:/android/sdk/platforms/android-34/android.jar'))
+parser.add_argument('--signing-dir',type=Path,default=ROOT/'.local/boot-signing')
+args=parser.parse_args()
+H=args.bundle.resolve();J=args.jdk.resolve()/'bin';BT=args.build_tools.resolve();AJ=args.android_jar.resolve()
+work=tempfile.TemporaryDirectory(prefix='xgimi-helper-');W=Path(work.name)
+signing=args.signing_dir.resolve();signing.mkdir(exist_ok=True,parents=True)
 password=signing/'password.txt';key=signing/'key.p12'
 if not password.exists():password.write_text(secrets.token_urlsafe(32),encoding='ascii')
 pw=password.read_text(encoding='ascii')

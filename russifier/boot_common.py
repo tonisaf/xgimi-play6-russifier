@@ -9,6 +9,8 @@ SERVICE=PACKAGE+'/'+PACKAGE+'.StartupBridge'
 def validate_bundle(bundle,payload,manifest=MANIFEST):
     bundle,payload=Path(bundle),Path(payload)
     info=json.loads((bundle/'build-info.json').read_text(encoding='utf-8'))
+    if info.get('model', 'play6') != manifest.get('model', 'play6'):
+        raise RuntimeError('Автозапуск относится к другой модели проектора')
     directory=info['directory']
     if not re.fullmatch(r'/data/local/beam-russifier-boot/releases/[0-9A-Za-z.-]+',directory):
         raise RuntimeError('Недопустимый каталог поколения')

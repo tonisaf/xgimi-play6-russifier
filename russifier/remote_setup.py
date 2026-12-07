@@ -3,12 +3,13 @@ from pathlib import Path
 import argparse, json, os, re, time
 from installer import BASE, MANIFEST, Installer, q, sha, save, skips_device_check
 from boot_setup import snapshot_policy,apply_policy,restore_policy
+from device_profiles import runs_dir
 
 PACKAGE = 'com.beam.remote'
 SERVICE = PACKAGE+'/'+PACKAGE+'.KeyBridge'
 RULE = {'pkg':PACKAGE,'start':200,'min':500,'max':800}
 
-DESIRED = BASE/'runs'/'remote-desired.json'
+DESIRED = runs_dir(BASE, MANIFEST)/'remote-desired.json'
 
 def desired():
     """True / False: what the user last chose for the module's service; None: nothing recorded."""
@@ -49,7 +50,7 @@ def check_device(installer):
     if not skips_device_check(installer) and (
         props['ro.build.fingerprint'] != MANIFEST['fingerprint'] or props['ro.build.version.sdk'] != MANIFEST['sdk']
     ):
-        raise RuntimeError('Модуль кнопок проверен только на Play 6 / v1.7.116')
+        raise RuntimeError('Проектор не соответствует выбранному профилю: '+MANIFEST.get('displayName', 'XGIMI Play 6 / v1.7.116'))
     if not props['ro.serialno']: raise RuntimeError('Не удалось определить устройство для журнала')
     return props
 

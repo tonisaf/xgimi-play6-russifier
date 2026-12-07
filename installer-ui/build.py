@@ -4,19 +4,20 @@ import hashlib, json, shutil, subprocess, tempfile, zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = json.loads((ROOT/'russifier/manifest.json').read_text(encoding='utf-8'))['version']
-UI_VERSION = '1.16.0'
+UI_VERSION = '1.17.0'
 if 'перевод '+VERSION+' · установщик '+UI_VERSION.removesuffix('.0') not in (ROOT/'installer-ui/Program.cs').read_text(encoding='utf-8'):
     raise RuntimeError('GUI version label differs from manifest/build version')
-archive = ROOT / 'dist' / f'beam-russifier-play6-v{VERSION}.zip'
+archive = ROOT / 'dist' / f'beam-russifier-play5-play6-v{VERSION}.zip'
 expected = archive.with_name(archive.name+'.sha256').read_text(encoding='ascii').split()[0]
 assert hashlib.sha256(archive.read_bytes()).hexdigest() == expected
-destination = ROOT / 'dist' / f'XGIMI-Russifier-{VERSION}-Windows-Setup1.16'
+destination = ROOT / 'dist' / f'XGIMI-Russifier-{VERSION}-Windows-Setup1.17-Play5-test'
 if destination.exists():
     raise RuntimeError('Output already exists; preserve it or use a new package version')
 with tempfile.TemporaryDirectory(prefix='xgimi-ui-') as directory:
     work = Path(directory)
     shutil.copyfile(ROOT/'installer-ui/Program.cs',work/'Program.cs')
     subprocess.run(['C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe', '/nologo', '/target:winexe', '/out:'+str(work/'XgimiInstaller.exe'), '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll', '/reference:System.Web.Extensions.dll', str(work/'Program.cs')],check=True)
+    subprocess.run([str(work/'XgimiInstaller.exe'),'--self-test'],check=True)
     destination.mkdir()
     shutil.copyfile(work/'XgimiInstaller.exe',destination/'XgimiInstaller.exe')
 with zipfile.ZipFile(archive) as source:
